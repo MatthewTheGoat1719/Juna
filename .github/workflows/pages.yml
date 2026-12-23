@@ -1,8 +1,7 @@
-# Zet de losse app online op GitHub Pages bij elke wijziging op main.
+# Zet de losse app online op GitHub Pages. Start alleen met de hand: Actions, Juna online zetten, Run workflow.
+# Zet eerst Pages aan: Settings, Pages, Source: GitHub Actions.
 name: Juna online zetten
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
