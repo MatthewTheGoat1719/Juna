@@ -1,7 +1,7 @@
 // Een nagemaakte Claude-omgeving: opslag, agenda, mail en antwoorden. Er gaat niets naar echte diensten.
 const {chromium}=require('playwright');
 const mock=()=>{
- const store=JSON.parse(sessionStorage.s||'{}'),subs=[];const save=()=>sessionStorage.s=JSON.stringify(store);
+ const store=JSON.parse(sessionStorage.s||(window.name[0]==='{'&&window.name)||'{}'),subs=[];const save=()=>sessionStorage.s=JSON.stringify(store);
  const snap=(c)=>({metadata:{fromCache:false},docs:Object.entries(store[c]||{}).map(([id,d])=>({id,exists:true,data:()=>structuredClone(d)}))});
  const emit=c=>subs.filter(x=>x[0]===c).forEach(x=>setTimeout(()=>x[1](snap(c)),0));
  const coll=c=>({doc:id=>({set:async d=>{if(M.stuk){throw {code:M.stuk}};(store[c]??={})[id]=structuredClone(d);save();emit(c)},delete:async()=>{delete store[c]?.[id];save();emit(c)},update:async d=>{const mg=(o,n)=>{for(const k in n) o[k]=n[k]&&typeof n[k]==='object'&&!Array.isArray(n[k])?mg(o[k]&&typeof o[k]==='object'?o[k]:{},n[k]):n[k];return o};if(!store[c]?.[id]) throw {code:'invalid_argument'};mg(store[c][id],d);save();emit(c)},get:async()=>({exists:!!store[c]?.[id],data:()=>store[c][id]})}),onSnapshot:f=>{subs.push([c,f]);setTimeout(()=>f(snap(c)),5)},limit:()=>({get:async()=>snap(c)}),orderBy:()=>({limit:()=>({get:async()=>snap(c)})})});

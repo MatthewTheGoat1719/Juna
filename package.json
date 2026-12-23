@@ -1,0 +1,17 @@
+{
+  "name": "juna",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Juna, een persoonlijke assistent als losse app",
+  "type": "commonjs",
+  "scripts": {
+    "bouw": "node los/bouw.mjs",
+    "test": "npm run bouw && sh tests/alles.sh"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@fontsource-variable/orbitron": "5.3.1",
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "esbuild": "0.28.2"
+  }
+}

@@ -6,13 +6,14 @@ const deel=process.argv[2];
  p.on('pageerror',e=>err.push(e.message+' '+(e.stack||'').split('\n')[1]));p.on('console',m=>m.type()==='error'&&!/ERR_FAILED/.test(m.text())&&err.push('C '+m.text()));
  await p.clock.install({time:new Date('2026-12-23T10:07:00+01:00')});
  const seed=[['taak',{titel:'Rapport afmaken',datum:'2026-12-23',duur:45,label:'Werk',belangrijk:true}],['taak',{titel:'Belasting',datum:'2026-12-02',label:'Werk'}],['taak',{titel:'Bellen met oma',datum:'2026-12-24',tijd:'10:00'}],['afspraak',{titel:'Etentje met Sam',datum:'2026-12-23',tijd:'23:10'}],['uitgave',{titel:'Netflix',datum:'2026-10-23',bedrag:9.99,herhaal:'maand',categorie:'Vast'}],['lijstitem',{titel:'Melk',lijst:'Boodschappen'}],['lijstitem',{titel:'Brood',lijst:'Boodschappen'}],['notitie',{titel:'Cadeautip voor Sam',tekst:''}],['weetje',{titel:'Dat ik geen koffie drink'}],['gewoonte',{titel:'Lezen',dagen:{'2026-12-22':true,'2026-12-21':true}}],['taak',{titel:'Weggegooid',datum:'',weg:Date.parse('2026-12-20')}],['notitie',{titel:'Ook weg',tekst:'',weg:Date.parse('2026-12-21')}],['taak',{titel:'Oud weg',datum:'',weg:Date.parse('2026-10-20')}],['uitgave',{titel:'Koffie',datum:'2026-12-20',bedrag:3.2,categorie:'Eten'}],['dagboek',{titel:'Zondag 20 december 2026',datum:'2026-12-20',stemming:'3',tekst:'Rustig.'}]];
- await p.addInitScript(l=>{if(sessionStorage.s) return;const o={};l.forEach(([soort,d],i)=>o[soort==='dagboek'?'dagboek-'+d.datum:soort+'-z'+i]={soort,gemaakt:1797900000000+i,...d});o['log-2026-12']={soort:'log',klaar:{'2026-12-21':3,'2026-12-22':1,'2026-12-15':2},focus:{'2026-12-22':50}};sessionStorage.s=JSON.stringify({'data/users/u1':o})},deel==='A'?[]:seed);
+ await p.addInitScript(l=>{if(sessionStorage.s||window.name[0]==='{') return;const o={};l.forEach(([soort,d],i)=>o[soort==='dagboek'?'dagboek-'+d.datum:soort+'-z'+i]={soort,gemaakt:1797900000000+i,...d});o['log-2026-12']={soort:'log',klaar:{'2026-12-21':3,'2026-12-22':1,'2026-12-15':2},focus:{'2026-12-22':50}};sessionStorage.s=JSON.stringify({'data/users/u1':o})},deel==='A'?[]:seed);
 await p.addInitScript(mock);await p.route('https://fonts.*/**',r=>r.abort());p.setDefaultTimeout(4000);
  const W=ms=>p.waitForTimeout(ms),T=s=>p.innerText(s),L=(n,v)=>console.log('## '+n+'\n'+v),sh=n=>p.screenshot({path:UIT+'/s-'+n+'.png'}),toast=()=>T('#toast');
  const ga=async n=>{await p.evaluate(n=>{location.hash='/'+n},n);await W(80)};
  const data=()=>p.evaluate(()=>JSON.parse(sessionStorage.s||'{}')['data/users/u1']||{});
  await p.goto(APP);await W(400);await sh(deel+'1start');
- const herlaad=async()=>{const s=await p.evaluate(()=>sessionStorage.s);await p.addInitScript(s=>{if(!sessionStorage.vast){sessionStorage.vast=1;sessionStorage.s=s}},s);await p.reload()};
+ // Bij een los bestand raakt Chromium sessionStorage soms kwijt bij herladen; window.name blijft wel staan.
+ const herlaad=async()=>{await p.evaluate(()=>{window.name=sessionStorage.s});await p.reload()};
  const snel=async(t,k)=>{await p.fill('#snel1',t);await W(30);const pr=await T('#vandaag .proef');const s=await p.inputValue('#snelsoort');if(k) await p.selectOption('#snelsoort',k);await p.press('#snel1','Enter');await W(80);return s+' | '+pr.split('\n').pop()+' | '+await toast()};
  if(!'ACDEFG'.includes(deel)){}
  const D={

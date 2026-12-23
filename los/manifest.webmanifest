@@ -1,0 +1,22 @@
+{
+  "name": "Juna",
+  "short_name": "Juna",
+  "description": "Je persoonlijke assistent: taken, agenda, notities, lijstjes en meer.",
+  "lang": "nl",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#03070f",
+  "theme_color": "#03070f",
+  "icons": [
+    {"src": "icoon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icoon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icoon-vol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Praat met Juna", "url": "./#/chat"},
+    {"name": "Taken", "url": "./#/taken"},
+    {"name": "Agenda", "url": "./#/agenda"}
+  ]
+}

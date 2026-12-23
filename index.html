@@ -293,7 +293,7 @@ nav button,nav .breed{display:flex;gap:12px;align-items:center;padding:8px 12px;
 
 <section id="toegang" hidden>
   <h2>Toegang</h2>
-  <p class="dim" style="margin:6px 0 14px">Met één knop vraagt Claude je om toestemming voor je agenda en je mail. Juna leest mee en verandert niets. Alleen als jij een afspraak zelf naar Google Agenda stuurt, zet Juna die erin.</p>
+  <p class="dim" style="margin:6px 0 14px" data-los="Met één knop log je in bij Google en leest Juna je agenda en je mail. Juna verandert niets. Alleen als jij een afspraak zelf naar Google Agenda stuurt, zet Juna die erin. Google laat een app zonder eigen server steeds een uur toe, daarna tik je opnieuw.">Met één knop vraagt Claude je om toestemming voor je agenda en je mail. Juna leest mee en verandert niets. Alleen als jij een afspraak zelf naar Google Agenda stuurt, zet Juna die erin.</p>
   <button id="allestoegang" class="hoofd" style="width:100%">Geef toegang</button>
   <div id="bronnen" style="margin-top:12px"></div>
   <h3>WhatsApp</h3>
@@ -314,6 +314,12 @@ nav button,nav .breed{display:flex;gap:12px;align-items:center;padding:8px 12px;
   <div class="balk"><label class="veld vul">Mijn dag begint om<input id="s-dagvan" type="time"></label><label class="veld vul">en eindigt om<input id="s-dagtot" type="time"></label></div>
   <p class="dim" style="margin-top:6px">Daarbinnen plant Juna je taken.</p>
   <label class="veld">Antwoorden in de chat<select id="s-toon"><option value="">Normaal</option><option value="kort">Zo kort mogelijk</option><option value="uitgebreid">Uitgebreid</option></select></label>
+  <div id="losclaude" hidden>
+    <h3>Praten met Claude</h3>
+    <p class="dim" id="sleuteltekst"></p>
+    <form id="sleutelform"><label class="veld">Jouw sleutel<input id="s-sleutel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label><p id="sleutelfout" class="rood" role="alert"></p><div class="balk" style="margin-top:8px"><button class="hoofd" id="sleutelknop">Zet Claude aan</button><a class="knop" href="https://platform.claude.com/" target="_blank" rel="noopener" style="color:var(--c);text-decoration:none">Maak een sleutel</a></div></form>
+    <div id="claudeaan" hidden><label class="veld">Welke Claude<select id="s-model"></select></label><button id="sleutelweg" class="gevaar" style="margin-top:8px">Haal mijn sleutel weg</button></div>
+  </div>
   <h3>Kleur</h3>
   <div class="keuzes" id="kleuren"></div>
   <h3>Stem</h3>
@@ -326,10 +332,11 @@ nav button,nav .breed{display:flex;gap:12px;align-items:center;padding:8px 12px;
   <p class="dim" style="margin-top:8px">Deze tekst gaat met je vragen mee naar Claude. Zet er geen wachtwoorden of rekeningnummers in.</p>
   <div class="balk" style="margin-top:20px"><h3 class="vul" style="margin:0">Wat ik heb onthouden</h3><button data-nieuw="weetje">Toevoegen</button></div>
   <div id="weetjes"></div>
-  <div id="bureaublad" hidden><h3>Op je computer</h3><p class="dim" id="bureautekst"></p><button id="installeer" style="margin-top:8px"></button></div>
+  <div id="bureaublad" hidden><h3 data-los="Op je telefoon of computer">Op je computer</h3><p class="dim" id="bureautekst"></p><div class="balk" style="margin-top:8px"><button id="installeer"></button><button id="meldingknop" hidden>Zet meldingen aan</button></div></div>
   <h3>Back-up</h3>
   <p class="dim" id="backuptekst" style="margin-bottom:8px"></p>
   <div class="balk"><button id="backup" hidden>Back-up opslaan</button><button id="terugzetten">Back-up terugzetten</button><button id="naarprul">Prullenbak</button><input type="file" id="backupbestand" accept=".json,application/json" hidden></div>
+  <p class="dim" id="stemuitleg" style="margin-top:20px" hidden>Inspreken gaat via je browser. Die kan het geluid naar Google of Apple sturen om er tekst van te maken.</p>
   <h3>Opnieuw beginnen</h3>
   <button id="wisalles" class="gevaar">Al mijn gegevens wissen</button>
   <h3>Hulp</h3>
@@ -375,6 +382,8 @@ nav button,nav .breed{display:flex;gap:12px;align-items:center;padding:8px 12px;
 <script>
 "use strict";
 {
+/* ---------- Omgeving: in claude.ai of als losse app ---------- */
+const LOS=window.JUNA_LOS||null,OMG=window.claude||LOS;
 /* ---------- Hulpjes ---------- */
 const $=id=>document.getElementById(id);
 const IC={
@@ -400,6 +409,7 @@ const IC={
 };
 const ico=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+IC[n]+'</svg>';
 for(const e of document.querySelectorAll("[data-ic]")) e.innerHTML=ico(e.dataset.ic);
+if(LOS) for(const e of document.querySelectorAll("[data-los]")) e.textContent=e.dataset.los;
 
 function el(tag,eig={},...kids){
   const e=document.createElement(tag);
@@ -798,6 +808,8 @@ function plaatsToast(){
   const e=["bevestig","opsteller"].map($).find(x=>!x.hidden);
   $("toast").style.bottom=e?innerHeight-e.getBoundingClientRect().top+8+"px":"";
 }
+// Groeit het invoerveld, dan schuift de melding mee omhoog.
+new ResizeObserver(()=>{if(!$("toast").hidden) plaatsToast()}).observe($("opsteller"));
 function toast(t,actie){
   const b=$("toast");b.textContent="";b.append(el("span",{},t));
   if(actie) b.append(el("button",{textContent:actie[0],onclick:()=>{b.hidden=true;actie[1]()}}));
@@ -842,7 +854,7 @@ function kies(titel,uitleg,opties,knop){
 }
 /** Vraagt Claude om gegevens en houdt de knop zolang bezig. Geeft null als het niet lukt. */
 async function vraagJson(knop,vraag,opties={}){
-  if(!sample){toast("Claude is hier niet beschikbaar.");return null}
+  if(!sample){LOS?vraagSleutel():toast("Claude is hier niet beschikbaar.");return null}
   const tekst=knop?.textContent;if(knop){knop.disabled=true;knop.textContent="Claude denkt na…"}
   try{return await sample.json(vraag,{cache:false,...opties})}
   catch(e){toast(FOUT[e.code]||"Dat lukte niet. Probeer het zo nog eens.");return null}
@@ -1090,6 +1102,8 @@ function binnenkort(dagen=14){
 function startKaart(){
   if(!paraat||inst().startklaar) return null;
   const stap=[["Vertel hoe je heet en wat Juna moet weten",!!(inst().ik||overMij()),()=>{ga("instellingen");$("s-ik").focus()}],
+    ...(LOS&&LOS.app.staat()!=="app"?[["Zet Juna op je beginscherm",false,()=>naarBlok("bureaublad")]]:[]),
+    ...(LOS?[["Haal je gegevens van claude.ai hierheen",!!inst().teruggezet,()=>naarBlok("backuptekst")],["Zet Claude aan om te kunnen praten",!!sample,()=>vraagSleutel()]]:[]),
     ...(mcp?[["Geef toegang tot je agenda en mail",Object.keys(BRON).some(magBron),()=>geefToegang()]]:[]),
     ["Zet je eerste taak of afspraak erin",alle("taak").length+alle("afspraak").length>0,()=>$("snel1").focus()],
     ["Voeg een gewoonte toe die je wilt volhouden",alle("gewoonte").length>0,()=>nieuw("gewoonte")]];
@@ -1117,7 +1131,11 @@ const TEKEN={
     blok("Binnenkort",bk.map(datumRegel)),
     blok("Ongelezen mail",mails.slice(0,4).map(mailRegel),{knop:mails.length>4&&el("button",{class:"kaal",textContent:"Alle mail",onclick:()=>ga("mail")})}),
     blok("Morgen",[...morgen.map(a=>afspraakRegel(a,plus(nu,1))),...mt.map(x=>regel(x,{onder:[x.tijd,...subRest(x)].filter(Boolean).join(" · ")}))])].filter(Boolean);
-  for(const b in BRON) if(BRON[b].staat==="fout"){const e=el("button",{class:"kaal"},BRON[b].naam+" werkt nu niet. Bekijk toegang");e.dataset.ga="toegang";k.push(e)}
+  const opnieuw=LOS&&Object.keys(BRON).filter(n=>BRON[n].staat==="fout"&&BRON[n].log);
+  if(opnieuw?.length) k.unshift(el("button",{style:"width:100%;margin-top:14px",textContent:"Log weer in bij Google",disabled:vraagtToegang,onclick:()=>geefToegang(opnieuw)}));
+  // Alles staat alleen op dit apparaat, dus af en toe een seintje.
+  if(LOS&&paraat&&items.size>15&&(inst().backup||"")<plus(nu,-30)){const e=el("button",{class:"kaal",textContent:"Bewaar weer eens een back-up"});e.onclick=()=>naarBlok("backuptekst");k.push(e)}
+  for(const b in BRON) if(BRON[b].staat==="fout"&&!opnieuw?.includes(b)){const e=el("button",{class:"kaal"},BRON[b].naam+" werkt nu niet. Bekijk toegang");e.dataset.ga="toegang";k.push(e)}
   const kaart=startKaart();if(kaart) k.length?k.push(kaart):k.unshift(kaart);
   if(!k.length&&paraat) k.push(leeg("Je dag is leeg. Typ hierboven een taak of afspraak, of tik op de bol om te praten."));
   $("vandaaglijst").replaceChildren(...k);
@@ -1271,8 +1289,9 @@ const TEKEN={
   if(!overVuil) vul("over",overMij());
   const l=alle("weetje"),p=[...items.values()].filter(d=>d.weg).length;
   $("weetjes").replaceChildren(...(l.length?l.map(x=>regel(x)):[leeg("Nog niets. Zeg in de chat bijvoorbeeld: onthoud dat ik geen koffie drink.")]));
+  if(LOS) tekenLos();
   $("backup").hidden=!kanOpslaan();$("naarprul").textContent="Prullenbak"+(p?" ("+p+")":"");
-  $("backuptekst").textContent=inst().backup?"Laatste back-up: "+datumTekst(inst().backup)+". WhatsApp en gesprekken zitten er niet in.":"Je gegevens staan veilig bij je Claude-account. Met een back-up heb je zelf ook een kopie. WhatsApp en gesprekken zitten er niet in.";
+  $("backuptekst").textContent=LOS?"Je gegevens staan alleen op dit apparaat. Bewaar af en toe een back-up, ook om ze naar een ander apparaat of van claude.ai hierheen te brengen."+(inst().backup?" Laatste back-up: "+datumTekst(inst().backup)+".":"")+" WhatsApp en gesprekken zitten er niet in.":inst().backup?"Laatste back-up: "+datumTekst(inst().backup)+". WhatsApp en gesprekken zitten er niet in.":"Je gegevens staan veilig bij je Claude-account. Met een back-up heb je zelf ook een kopie. WhatsApp en gesprekken zitten er niet in.";
  }
 };
 const zoekIn=x=>[x.titel,x.tekst,x.notitie,x.plaats,x.lijst,x.categorie,x.label,x.bereik,...(x.stappen||[]).map(s=>s.t)];
@@ -1471,13 +1490,14 @@ $("backupbestand").onchange=async e=>{
   let l=[];
   try{l=Object.entries(JSON.parse(await f.text()).items).map(([id,d])=>[id,uitBackup(id,d)]).filter(([,d])=>d)}catch{}
   if(!l.length){toast("Dit is geen geldige back-up.");return}
-  if(await vraagJa(l.length+" onderdelen terugzetten? Wat je nu hebt blijft staan, maar dezelfde onderdelen worden overschreven.","Zet terug")) stil(pas(l,"Back-up teruggezet."));
+  if(await vraagJa(l.length+" onderdelen terugzetten? Wat je nu hebt blijft staan, maar dezelfde onderdelen worden overschreven.","Zet terug")) {await stil(pas(l,"Back-up teruggezet."));if(LOS) instel({teruggezet:true})}
 };
 $("wisalles").onclick=async()=>{
   if(!await vraagJa("Alles wissen? Je taken, agenda, notities, dagboek, gesprekken, ingelezen WhatsApp en instellingen zijn dan voorgoed weg.","Wis alles")) return;
   try{
     await pas([...items.keys()].map(id=>[id,null]),null);
     for(const c of [chatcol,wacol]) if(c) for(let s;(s=await c.limit(100).get()).docs.length;) for(const d of s.docs) await c.doc(d.id).delete();
+    if(LOS){LOS.wis();sample=null;grenzen={}}
     waCache.clear();gMaanden.clear();mails=[];for(const n in BRON){BRON[n].staat="uit";BRON[n].fout=""}
     nieuwGesprek();teken();toast("Alles is gewist.");
   }catch{toast("Niet alles kon worden gewist. Probeer het opnieuw.")}
@@ -1546,6 +1566,7 @@ const BRONFOUT={
  blocked_by_policy:"Deze koppeling is hier niet beschikbaar.",server_unavailable:"Google reageert even niet. Probeer het zo nog eens.",
  rate_limited:"Het is even te druk. Probeer het zo nog eens.",response_too_large:"Dit is te veel in één keer."
 };
+if(LOS) Object.assign(BRONFOUT,{server_not_connected:"Nog niet ingelogd bij Google.",needs_reauth:"Log opnieuw in bij Google om verder te lezen.",consent_required:"Google geeft geen toestemming. Log opnieuw in en vink alles aan."});
 const GEEN_TOEGANG=new Set(["server_not_connected","needs_reauth","server_not_found","selection_required","not_in_manifest","consent_required","approval_required","not_granted","blocked_by_policy"]);
 
 const GEHEIM=/\b(wachtwoord|password|passcode|pin-?code|verificatiecode|verification code|inlogcode|log-?in code|sign-?in code|toegangscode|beveiligingscode|security code|bevestigingscode|confirmation code|eenmalige code|herstelcode|recovery code|one[- ]time|otp\b|2fa\b|tan-?code|cvc\b|cvv\b)/i;
@@ -1655,7 +1676,7 @@ async function laad(n){
   teken();
 }
 function bronFout(n,e){
-  const b=BRON[n];b.staat="fout";
+  const b=BRON[n];b.staat="fout";b.log=["server_not_connected","needs_reauth","consent_required"].includes(e?.code);
   b.fout=BRONFOUT[e?.code]||(e?.code==="schema"||e?.code==="held_export")&&e.message||"Ophalen is niet gelukt. Probeer het opnieuw.";
   if(GEEN_TOEGANG.has(e?.code)){if(n==="agenda") gMaanden.clear();else mails=[]}
   if(["server_not_connected","needs_reauth","server_not_found"].includes(e?.code)) opnieuwBijTerug=true;
@@ -1664,10 +1685,11 @@ function bronFout(n,e){
 async function geefToegang(welke=["agenda","mail"]){
   if(vraagtToegang) return;
   if(!mcp){toast(window.claude?"Koppelen kan hier niet. Open Juna op claude.ai.":"Koppelen kan alleen als je Juna opent op claude.ai.");return}
+  if(LOS&&!LOS.google.id()) return googleInstellen(welke);
   vraagtToegang=true;teken();
   try{
     try{await pas([["instellingen",{...inst(),soort:"instellingen",koppel:{...inst().koppel,...Object.fromEntries(welke.map(n=>[n,true]))}}]],null)}catch{return}
-    const recht=await window.claude.use("permissions").catch(()=>null);
+    const recht=await OMG.use("permissions").catch(()=>null);
     await recht?.request?.(welke.length>1?["mcp"]:["mcp:"+BRON[welke[0]].server]).catch(()=>{});
     for(const n of welke) await laad(n);
     laatstGeladen=Date.now();
@@ -1809,9 +1831,10 @@ function tekenToegang(){
   $("allestoegang").hidden=aan;$("allestoegang").disabled=vraagtToegang;$("allestoegang").textContent=vraagtToegang?"Even wachten…":"Geef toegang";
   $("bronnen").replaceChildren(...Object.entries(BRON).map(([n,b])=>el("div",{class:"rij",style:"flex-wrap:wrap"},
     el("div",{style:"flex:1 1 200px;padding:10px 4px"},b.naam,el("small",{class:b.staat==="fout"?"rood":"dim",style:"display:block"},{uit:"Staat uit",bezig:"Bezig met ophalen",aan:"Staat aan",fout:b.fout}[b.staat])),
-    b.staat==="fout"&&el("a",{class:"knop",href:KOPPELPAGINA,target:"_blank",rel:"noopener",style:"color:var(--c);text-decoration:none"},"Verbind bij Claude"),
-    b.staat==="fout"&&el("button",{textContent:"Opnieuw","aria-label":"Opnieuw proberen: "+b.naam,disabled:vraagtToegang,onclick:()=>geefToegang([n])}),
+    b.staat==="fout"&&!LOS&&el("a",{class:"knop",href:KOPPELPAGINA,target:"_blank",rel:"noopener",style:"color:var(--c);text-decoration:none"},"Verbind bij Claude"),
+    b.staat==="fout"&&el("button",{textContent:LOS&&b.log?"Log in bij Google":"Opnieuw","aria-label":"Opnieuw proberen: "+b.naam,disabled:vraagtToegang,onclick:()=>geefToegang([n])}),
     magBron(n)&&b.staat!=="bezig"&&el("button",{class:"kaal",textContent:"Zet uit","aria-label":"Zet uit: "+b.naam,onclick:()=>stopToegang(n)}))));
+  if(LOS?.google.id()) $("bronnen").append(el("button",{class:"kaal",textContent:"Google-koppeling aanpassen",onclick:()=>googleInstellen()}));
   $("wakies").disabled=!wacol;
   const w=alle("wachat");
   $("walijst").replaceChildren(...w.map(c=>el("div",{class:"rij"},el("div",{style:"flex:1;padding:10px 4px;overflow-wrap:anywhere"},c.titel,el("small",{class:"dim",style:"display:block"},c.aantal+(c.aantal===1?" bericht":" berichten")+", tot en met "+datumTekst(c.tot))),el("button",{class:"kaal",textContent:"Wis","aria-label":"Wis gesprek "+c.titel,onclick:()=>wisWhatsApp(c)}))));
@@ -1999,9 +2022,9 @@ function belletje(r){
 }
 function tekenChat(){
   const l=[...gesprek.regels,...(live?[live]:[])];
-  $("chatlijst").replaceChildren(...(l.length?l.map(belletje):[leeg(sample?"Waar kan ik je mee helpen? Je kunt ook alles vragen over je taken, agenda en lijstjes.":!window.claude?"Praten met Claude werkt alleen als je de app opent op claude.ai. De rest van de app werkt hier wel.":"Claude is nog niet beschikbaar.")]));
+  $("chatlijst").replaceChildren(...(l.length?l.map(belletje):[leeg(sample?"Waar kan ik je mee helpen? Je kunt ook alles vragen over je taken, agenda en lijstjes.":LOS?"Wil je met Claude praten? Zet Claude dan eerst aan met je eigen sleutel. De rest van de app werkt zonder.":!window.claude?"Praten met Claude werkt alleen als je de app opent op claude.ai. De rest van de app werkt hier wel.":"Claude is nog niet beschikbaar."),...(LOS&&!sample?[el("button",{class:"hoofd",textContent:"Zet Claude aan",onclick:vraagSleutel})]:[])]));
   $("ideeen").replaceChildren(...IDEE.map(t=>el("button",{type:"button",textContent:t.trim(),disabled:!sample,onclick:()=>{$("invoer").value=t;$("invoer").focus();groei()}})));
-  $("ideeen").hidden=!!l.length;
+  $("ideeen").hidden=!!l.length||!!LOS&&!sample;
 }
 const groei=()=>{const v=$("invoer");v.style.height="auto";v.style.height=v.scrollHeight+2+"px";$("stuur").disabled=!sample||bezig};
 const onderaan=()=>{const m=$("main");return m.scrollHeight-m.scrollTop-m.clientHeight<120};
@@ -2011,7 +2034,7 @@ function spreek(t){
   const s=t.slice(0,8000).match(/[\s\S]{1,1500}(?:[.!?\n]|$)|[\s\S]{1,1500}/g)?.map(x=>x.trim()).filter(Boolean)||[];
   tts.speak(s.map(text=>({text})),{language:"nl",rate:Number(inst().tempo)||1}).catch(e=>{if(e.code==="not_granted"){tts=null;teken()}});
 }
-const FOUT={rate_limited:"Het is even te druk of je limiet is bereikt. Probeer het later opnieuw.",not_granted:"Zonder jouw toestemming kan ik Claude niet vragen.",sampling_disabled:"Claude is niet beschikbaar voor dit account.",session_expired:"Log opnieuw in bij Claude.",refused:"Daar kan ik niet mee helpen.",image_rejected:"Deze foto kan ik niet lezen. Probeer een andere.",prompt_too_large:"Dit is te veel tekst voor één keer. Maak het korter."};
+const FOUT={rate_limited:"Het is even te druk of je limiet is bereikt. Probeer het later opnieuw.",not_granted:"Zonder jouw toestemming kan ik Claude niet vragen.",sampling_disabled:"Claude is niet beschikbaar voor dit account.",session_expired:"Log opnieuw in bij Claude.",refused:"Daar kan ik niet mee helpen.",image_rejected:"Deze foto kan ik niet lezen. Probeer een andere.",prompt_too_large:"Dit is te veel tekst voor één keer. Maak het korter.",sleutel:"Anthropic neemt je sleutel niet aan. Kijk bij Instellingen of maak een nieuwe.",tegoed:"Je tegoed bij Anthropic is op. Vul het aan op platform.claude.com.",geen_net:"Geen verbinding met internet. Probeer het zo nog eens."};
 async function stuur(vraag){
   vraag=vraag.trim();if(!vraag&&(fotos.length||tekstbestand)) vraag=fotos.length?"Wat zie je op deze foto?":"Vat dit bestand samen.";
   if(!vraag||bezig||!sample) return;
@@ -2095,9 +2118,60 @@ function luister(){
 $("mic").onclick=luister;
 $("praat").onclick=()=>{const s=luister();ga("chat");if(!s) $("invoer").focus()};
 
+/* ---------- Losse app: sleutel, Google, beginscherm ---------- */
+function naarBlok(id){ga("instellingen");$(id).scrollIntoView({block:"center"})}
+function vraagSleutel(){naarBlok("losclaude");if(!LOS.sleutel.is()) $("s-sleutel").focus()}
+function tekenLos(){
+  const aan=LOS.sleutel.is();$("losclaude").hidden=false;$("sleutelform").hidden=aan;$("claudeaan").hidden=!aan;$("stemuitleg").hidden=!dictaat;
+  $("sleuteltekst").textContent=aan?"Claude staat aan. Je betaalt Anthropic per vraag. Op platform.claude.com zie je wat je verbruikt en zet je een maandlimiet.":"Hiervoor heb je een eigen sleutel van Anthropic nodig. Dat staat los van je account op claude.ai en je betaalt per vraag. Maak de sleutel op platform.claude.com, zet daar meteen een maandlimiet en plak hem hier. De sleutel blijft op dit apparaat en gaat alleen naar Anthropic.";
+  const st=LOS.app.staat(),m=LOS.app.meldingen(),knop=$("installeer");$("bureaublad").hidden=false;
+  $("bureautekst").textContent={app:"Juna staat als app op dit apparaat.",kan:"Zet Juna als app op dit apparaat. Dan opent hij als een gewone app, ook zonder internet.",ios:"Tik in Safari op het deelknopje en kies Zet op beginscherm. Dan opent Juna als een gewone app, ook zonder internet.",zelf:"Kies in het menu van je browser App installeren of Toevoegen aan startscherm. Dan opent Juna als een gewone app, ook zonder internet."}[st]+(m==="granted"?" Meldingen staan aan. Je krijgt ze zolang Juna open staat.":m==="denied"?" Meldingen staan uit. Je zet ze aan bij de instellingen van je browser.":"");
+  knop.hidden=st!=="kan";knop.textContent="Zet op dit apparaat";knop.onclick=()=>stil(LOS.app.installeer());
+  $("meldingknop").hidden=m!=="default";
+}
+async function haalClaude(){
+  sample=await OMG.use("sample");grenzen=sample?await sample.limits().catch(()=>({}))||{}:{};
+  $("web").hidden=!grenzen.webSearch;$("briefing").disabled=!sample;groei();if(!formstaat) teken();
+  if(LOS&&sample) stil(vulModellen());
+}
+async function vulModellen(){
+  const l=await LOS.sleutel.modellen(),nu=await LOS.sleutel.gekozen();
+  $("s-model").replaceChildren(...l.map(m=>el("option",{value:m.familie,textContent:m.uitleg+": "+m.naam})));$("s-model").value=nu;
+}
+if(LOS){
+  $("sleutelform").onsubmit=async e=>{
+    e.preventDefault();const k=$("sleutelknop"),f=$("sleutelfout");f.textContent="";k.disabled=true;k.textContent="Even controleren…";
+    try{await LOS.sleutel.zet($("s-sleutel").value);$("s-sleutel").value="";await haalClaude();toast("Claude staat aan.",["Praat met Claude",()=>ga("chat")])}
+    catch(x){f.textContent={vorm:"Dit lijkt geen sleutel van Anthropic. Hij begint met sk-ant-.",sleutel:"Anthropic neemt deze sleutel niet aan. Kopieer hem opnieuw, of maak een nieuwe."}[x?.code]||FOUT[x?.code]||"Dat lukte niet. Probeer het zo nog eens."}
+    k.disabled=false;k.textContent="Zet Claude aan";
+  };
+  $("s-model").onchange=e=>{LOS.sleutel.kies(e.target.value);toast("Bewaard.");stil(haalClaude())};
+  $("sleutelweg").onclick=async()=>{if(await vraagJa("Je sleutel van dit apparaat halen? Praten met Claude werkt dan niet meer.","Haal weg")){LOS.sleutel.weg();await haalClaude();toast("Je sleutel is weg van dit apparaat.")}};
+  $("meldingknop").onclick=async()=>{const r=await LOS.app.vraagMeldingen();if(r==="granted"){instel({meldingen:true});toast("Meldingen staan aan.")}teken()};
+  desktop=LOS.app.melder;
+  LOS.app.opWijziging(()=>{if(!formstaat) teken()});
+  LOS.opNieuw(()=>toast("Er is een nieuwe versie van Juna.",["Ververs",()=>location.reload()]));
+}
+/** Eén keer nodig: Google wil weten welke app er komt lezen. Die code maak je zelf, zodat niemand anders erbij kan. */
+function googleInstellen(welke){
+  const veld=el("input",{value:LOS.google.id(),autocomplete:"off",spellcheck:false,placeholder:"…apps.googleusercontent.com"}),fout=el("p",{class:"rood",role:"alert"});
+  const stap=(...k)=>el("li",{style:"margin-top:8px;overflow-wrap:anywhere"},...k);
+  toon(el("form",{onsubmit:e=>{e.preventDefault();if(!LOS.google.zet(veld.value)){fout.textContent="Dit is geen client-ID. Hij eindigt op .apps.googleusercontent.com.";return}dicht();geefToegang(welke)}},
+    el("h2",{},"Google koppelen"),el("p",{class:"dim",style:"margin-top:6px"},"Dit doe je één keer en duurt ongeveer tien minuten. Het gaat het makkelijkst op een computer."),
+    el("ol",{style:"padding-left:20px"},
+      stap("Ga naar ",el("a",{href:"https://console.cloud.google.com/",target:"_blank",rel:"noopener",style:"color:var(--c)"},"console.cloud.google.com")," en maak een project met de naam Juna."),
+      stap("Zoek bovenin op Google Calendar API en zet die aan. Doe hetzelfde met Gmail API."),
+      stap("Zoek op Google Auth Platform. Vul de naam Juna en je eigen mailadres in en kies Extern. Zet bij Doelgroep je eigen mailadres bij de testgebruikers."),
+      stap("Kies daar Clients, maak een client van het type Webapplicatie en zet dit bij de geautoriseerde omleidings-URI's: ",el("strong",{},LOS.google.adres)," ",el("button",{type:"button",class:"kaal",textContent:"Kopieer",onclick:()=>kopieer(LOS.google.adres)})),
+      stap("Kopieer de client-ID en plak hem hieronder. Het clientgeheim heb je niet nodig, dus vul dat nergens in.")),
+    el("label",{class:"veld"},"Client-ID",veld),fout,
+    el("p",{class:"dim",style:"margin-top:8px"},"Google waarschuwt daarna dat de app niet is gecontroleerd. Dat klopt, want het is je eigen app. Kies Doorgaan."),
+    el("div",{class:"balk"},LOS.google.id()&&el("button",{type:"button",class:"gevaar",textContent:"Ontkoppel Google",onclick:()=>{dicht();LOS.google.weg();for(const n in BRON) if(magBron(n)) stopToegang(n);teken()}}),el("span",{class:"vul"}),el("button",{type:"button",class:"kaal",textContent:"Annuleer",onclick:dicht}),el("button",{class:"hoofd",textContent:"Bewaar en log in"}))));
+}
+
 /* ---------- Starten ---------- */
 async function verbind(){
-  const c=window.claude;
+  const c=OMG;
   const lokaalVerder=t=>{for(const [id,d] of lokaal.lees("juna-data")||[]) items.set(id,d);nieuweStand();paraat=true;rust=t;status(t);teken()};
   if(!c?.use){lokaalVerder("Zonder AI, alleen op dit apparaat");return}
   c.use("desktop").then(koppelBureaublad).catch(()=>{});
@@ -2113,14 +2187,9 @@ async function verbind(){
       if(was&&!luistert&&inst().direct&&$("invoer").value.trim()) stuur($("invoer").value);
     });
   });
-  const ai=c.use("sample").then(async s=>{
-    sample=s;if(!s) return;
-    grenzen=await s.limits().catch(()=>({}))||{};
-    $("web").hidden=!grenzen.webSearch;
-    $("briefing").disabled=false;groei();if(!formstaat) teken();
-  });
+  const ai=haalClaude();
   const [db,user]=await Promise.all([c.use("db"),c.use("user")]),id=db&&user?await user.id():null;
-  const toestand=async t=>{await ai.catch(()=>{});rust=sample?t:"Claude niet beschikbaar";if(!bezig&&!luistert) status(rust)};
+  const toestand=async t=>{await ai.catch(()=>{});rust=sample||LOS?t:"Claude niet beschikbaar";if(!bezig&&!luistert) status(rust)};
   if(!id){lokaalVerder("");toestand("Alleen op dit apparaat bewaard");return}
   col=db.collection("data/users/"+id);chatcol=db.collection("data/users/"+id+"/lists/gesprekken");wacol=db.collection("data/users/"+id+"/lists/whatsapp");
   const klok=setTimeout(()=>status("Je gegevens laden langzaam"),10000);let losstand=false;
